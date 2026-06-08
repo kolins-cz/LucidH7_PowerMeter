@@ -177,7 +177,7 @@ int main(void)
       last_read = now;
       g_voltage = ina228_read_voltage(&hi2c2);
       g_current = ina228_read_current(&hi2c2);
-      g_power   = g_voltage * g_current;
+      g_power   = ina228_read_power(&hi2c2, g_current);
 
       lv_label_set_text_fmt(label_v, "%.2fV",  (double)g_voltage);
       lv_label_set_text_fmt(label_i, "%+.1fA", (double)g_current);
@@ -204,10 +204,11 @@ int main(void)
 
       char buf[64];
       int len = snprintf(buf, sizeof(buf),
-                         "V=%.2f I=%.1f P=%.0f\r\n",
+                         "V=%.2f I=%.2f P=%.0f Vsh=%.4fmV\r\n",
                          (double)g_voltage,
                          (double)g_current,
-                         (double)g_power);
+                         (double)g_power,
+                         (double)ina228_read_shunt_mv(&hi2c2));
       CDC_Transmit_FS((uint8_t *)buf, (uint16_t)len);
     }
 

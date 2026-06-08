@@ -23,6 +23,15 @@ float ina228_read_voltage(I2C_HandleTypeDef *hi2c);
  * Returns 0.0f on I2C error. */
 float ina228_read_current(I2C_HandleTypeDef *hi2c);
 
+/* Read shunt voltage [mV], signed.  Use for calibration:
+ * actual_R_shunt = measured_mV / known_current_A (in mΩ if mV and A). */
+float ina228_read_shunt_mv(I2C_HandleTypeDef *hi2c);
+
+/* Read power from INA228 POWER register [W], signed.
+ * Pass the already sign-corrected current so the power sign is applied
+ * correctly (the register itself is always positive). */
+float ina228_read_power(I2C_HandleTypeDef *hi2c, float current_a);
+
 /* I2C bus scan + MANUFACTURER_ID check.  Writes a human-readable result
  * into buf (max len bytes).  Returns HAL_OK if INA228 responds correctly. */
 HAL_StatusTypeDef ina228_diag(I2C_HandleTypeDef *hi2c, char *buf, int len);

@@ -15,7 +15,7 @@ if not exist "%BIN%" (
     exit /b 1
 )
 
-dfu-util -a 0 -s 0x08000000:leave -D %BIN%
+dfu-util -a 0 -s 0x08000000:leave -S 200364500000 -D %BIN%
 
 if %ERRORLEVEL% neq 0 (
     echo.

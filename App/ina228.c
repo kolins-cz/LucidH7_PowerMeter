@@ -9,7 +9,9 @@
 #define REG_CONFIG      0x00u
 #define REG_ADC_CONFIG  0x01u
 #define REG_SHUNT_CAL   0x02u
+#define REG_VSHUNT      0x04u
 #define REG_VBUS        0x05u
+#define REG_POWER       0x08u
 #define REG_CURRENT     0x07u
 
 /*
@@ -51,10 +53,11 @@ HAL_StatusTypeDef ina228_init(I2C_HandleTypeDef *hi2c)
     r = write_reg16(hi2c, REG_CONFIG, 0x0010u);
     if (r != HAL_OK) return r;
 
-    /* SHUNT_CAL = 4000 (ADCRANGE=1 requires ×4; 200 A FS; 200 µΩ shunt)
+    /* SHUNT_CAL = 3703 (ADCRANGE=1 requires ×4; 200 A FS; 185.1 µΩ measured shunt)
      * Derivation: 4 × 13107200 × CURRENT_LSB × R_shunt
-     *           = 4 × 13107200 × (200/524288) × 200e-6 = 4000            */
-    r = write_reg16(hi2c, REG_SHUNT_CAL, 4000u);
+     *           = 4 × 13107200 × (200/524288) × 185.1e-6 = 3703
+     * Verified: Vsh=3.37mV at 18.203A (PSU reference) → R=185.1µΩ        */
+    r = write_reg16(hi2c, REG_SHUNT_CAL, 3703u);
     if (r != HAL_OK) return r;
 
     /* ADC_CONFIG:
@@ -97,7 +100,42 @@ float ina228_read_current(I2C_HandleTypeDef *hi2c)
                 ? (int32_t)(raw_u | 0xFFF00000u)
                 : (int32_t)raw_u;
 
-    return (float)val * CURRENT_LSB;
+    return -(float)val * CURRENT_LSB;  /* negate: shunt polarity is reversed */
+}
+
+float ina228_read_shunt_mv(I2C_HandleTypeDef *hi2c)
+{
+    uint8_t raw[3];
+    if (read_reg24(hi2c, REG_VSHUNT, raw) != HAL_OK) return 0.0f;
+
+    /* 24-bit big-endian; bits 23:4 are a 20-bit signed value.
+     * ADCRANGE=1: LSB = 78.125 nV/bit */
+    uint32_t raw_u = ((uint32_t)raw[0] << 16)
+                   | ((uint32_t)raw[1] <<  8)
+                   |  (uint32_t)raw[2];
+    raw_u >>= 4;
+    int32_t val = (raw_u & 0x80000u)
+                ? (int32_t)(raw_u | 0xFFF00000u)
+                : (int32_t)raw_u;
+
+    /* Convert to mV: 78.125e-9 V/bit × 1e3 = 78.125e-6 mV/bit */
+    return -(float)val * 78.125e-6f;  /* negate to match current sign convention */
+}
+
+float ina228_read_power(I2C_HandleTypeDef *hi2c, float current_a)
+{
+    uint8_t raw[3];
+    if (read_reg24(hi2c, REG_POWER, raw) != HAL_OK) return 0.0f;
+
+    /* 24-bit unsigned, no bit shift. POWER_LSB = 3.2 × CURRENT_LSB */
+    uint32_t val = ((uint32_t)raw[0] << 16)
+                 | ((uint32_t)raw[1] <<  8)
+                 |  (uint32_t)raw[2];
+
+    float power = (float)val * 3.2f * CURRENT_LSB;
+
+    /* POWER register is always positive; apply sign from current direction */
+    return (current_a < 0.0f) ? -power : power;
 }
 
 HAL_StatusTypeDef ina228_diag(I2C_HandleTypeDef *hi2c, char *buf, int len)
