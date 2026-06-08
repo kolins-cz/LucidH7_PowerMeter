@@ -27,10 +27,6 @@ Font: Montserrat 36. Updated at 10 Hz.
 ## Building
 
 ```powershell
-# Windows — reload PATH first if arm-none-eabi-gcc is not found
-$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" +
-            [System.Environment]::GetEnvironmentVariable("Path","User")
-
 make -j8
 ```
 
@@ -53,22 +49,21 @@ python flash.py COM50     # sends "bl", waits for DFU, flashes
 .\dfu_flash.cmd
 ```
 
-> The `-S 200364500000` serial number flag targets the STM32 specifically to
-> avoid ambiguity when a camera DFU device is also connected.
-
 ## Serial telemetry
 
 Open any serial terminal on the CDC port (e.g. COM50, 115200 baud).
 
 - Every **1 s**: `V=48.86 I=+25.5 P=+1247`
-- Every **5 s**: I2C bus scan + INA228 MANUFACTURER_ID check
+- On first connect: INA228 error message printed only if sensor is not responding
 
 ## Software DFU trigger
 
-Send the two-byte string `bl` to the CDC port.  The firmware writes a reset
-reason to RTC backup register 3 and calls `NVIC_SystemReset()`.  The
-three-stage boot sequence (modelled on Betaflight) handles the ROM bootloader's
-broken SysTick and issues one extra clean reset before normal startup resumes.
+Send the two-byte string `bl` to the CDC port.  The firmware writes
+`RESET_BOOTLOADER_REQUEST` to RTC backup register 3 and calls
+`NVIC_SystemReset()`.  On the next boot `dfu_check_and_jump()` clears the
+register and jumps to the ROM DFU bootloader (0x1FF09800).  If DFU is
+interrupted the register is already clear so the board always cold-boots
+normally.
 
 ## Project structure
 
