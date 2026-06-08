@@ -1,0 +1,8 @@
+build/
+*.d
+*.lst
+*.map
+*.su
+__pycache__/
+*.pyc
+.vscode/
