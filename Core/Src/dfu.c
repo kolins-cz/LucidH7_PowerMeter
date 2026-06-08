@@ -22,6 +22,8 @@
 
 #define RESET_NONE               0u
 #define RESET_BOOTLOADER_REQUEST 1u
+/* Values 2 and 4 were used by a previous multi-stage implementation;
+ * kept here so existing boards with stale BKP state boot cleanly. */
 #define RESET_BOOTLOADER_POST    2u
 #define RESET_FORCED             4u
 
@@ -63,18 +65,16 @@ void dfu_check_and_jump(void)
 
     switch (bkp_read()) {
     case RESET_BOOTLOADER_REQUEST:
-        bkp_write(RESET_BOOTLOADER_POST);
+        /* Clear flag BEFORE jumping so a power-cycle during DFU = normal boot.
+         * (Old code wrote RESET_BOOTLOADER_POST first, which could leave the
+         * board permanently stuck in the ROM bootloader if DFU failed.) */
+        bkp_write(RESET_NONE);
         jump_to_bootloader();   /* never returns */
         break;
 
     case RESET_BOOTLOADER_POST:
-        /* Extra clean reset to fix SysTick after ROM bootloader */
-        bkp_write(RESET_FORCED);
-        __disable_irq();
-        NVIC_SystemReset();     /* never returns */
-        break;
-
     case RESET_FORCED:
+        /* Residual state from a previous firmware version — clear and continue. */
         bkp_write(RESET_NONE);
         break;
 

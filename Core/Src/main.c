@@ -143,19 +143,19 @@ int main(void)
   lv_obj_t *label_v = lv_label_create(scr);
   lv_obj_set_pos(label_v, 2, 2);
   lv_obj_set_style_text_font(label_v, fnt_val, 0);
-  lv_obj_set_style_text_color(label_v, lv_color_white(), 0);
+  lv_obj_set_style_text_color(label_v, lv_color_make(0xFF, 0xCC, 0x00), 0); /* amber */
   lv_label_set_text(label_v, "--.-V");
 
   lv_obj_t *label_i = lv_label_create(scr);
   lv_obj_set_pos(label_i, 2, 40);
   lv_obj_set_style_text_font(label_i, fnt_val, 0);
-  lv_obj_set_style_text_color(label_i, lv_color_white(), 0);
+  lv_obj_set_style_text_color(label_i, lv_color_make(0x00, 0xCC, 0xFF), 0); /* cyan */
   lv_label_set_text(label_i, "--.-A");
 
   lv_obj_t *label_p = lv_label_create(scr);
   lv_obj_set_pos(label_p, 144, 20);
   lv_obj_set_style_text_font(label_p, fnt_val, 0);
-  lv_obj_set_style_text_color(label_p, lv_color_white(), 0);
+  lv_obj_set_style_text_color(label_p, lv_color_make(0x66, 0xFF, 0x66), 0); /* lime */
   lv_label_set_text(label_p, "----W");
 
   /* --- INA228 init ------------------------------------------------- */
@@ -190,15 +190,16 @@ int main(void)
     if (g_cdc_connected && (now - last_tx >= 1000u)) {
       last_tx = now;
 
-      /* Full I2C bus scan + MANUF_ID check every 5 s */
-      static uint32_t last_diag = 0xFFFFFFFFu;
-      if ((now - last_diag) >= 5000u) {
-        last_diag = now;
+      /* Report INA228 status once on first connection; only if there's a problem */
+      static uint8_t diag_done = 0u;
+      if (!diag_done) {
+        diag_done = 1u;
         char dbuf[128];
-        ina228_diag(&hi2c2, dbuf, sizeof(dbuf) - 2);
-        strncat(dbuf, "\r\n", sizeof(dbuf) - strlen(dbuf) - 1);
-        CDC_Transmit_FS((uint8_t *)dbuf, (uint16_t)strlen(dbuf));
-        HAL_Delay(2); /* brief gap so USB doesn't merge packets */
+        if (ina228_diag(&hi2c2, dbuf, sizeof(dbuf) - 2) != HAL_OK) {
+          strncat(dbuf, "\r\n", sizeof(dbuf) - strlen(dbuf) - 1);
+          CDC_Transmit_FS((uint8_t *)dbuf, (uint16_t)strlen(dbuf));
+          HAL_Delay(2);
+        }
       }
 
       char buf[64];

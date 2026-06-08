@@ -128,10 +128,10 @@ cmd = ["dfu-util", "-a", "0", "-s", "0x08000000:leave", "-S", "200364500000", "-
 print(f"[4/4] Running: {' '.join(cmd)}", flush=True)
 print("-" * 60)
 try:
-    result = subprocess.run(cmd, timeout=30)
+    result = subprocess.run(cmd, timeout=120)
 except subprocess.TimeoutExpired:
     print("-" * 60)
-    print("ERROR: dfu-util timed out after 30s — is the board in DFU mode?")
+    print("ERROR: dfu-util timed out after 120s — is the board in DFU mode?")
     sys.exit(1)
 print("-" * 60)
 if result.returncode != 0:
